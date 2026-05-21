@@ -87,10 +87,12 @@ const BookBtn = styled(motion.button)`
 `;
 const SectionHdr = styled.div`font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#94a3b8;margin-bottom:.75rem;margin-top:.25rem;`;
 const EmptyMsg = styled.div`text-align:center;padding:2rem;color:#94a3b8;font-size:.875rem;line-height:1.6;`;
-const ConnectedBadge = styled.div`
-  display:flex;align-items:center;gap:.5rem;margin-bottom:1rem;padding:.5rem .75rem;
-  background:rgba(16,185,129,.08);border-radius:.625rem;border:1px solid rgba(16,185,129,.2);
-  font-size:.75rem;color:#10b981;font-weight:700;
+const ConnectedBtn = styled.button`
+  width:100%;display:flex;align-items:center;justify-content:center;gap:.5rem;
+  padding:.6875rem;border-radius:.75rem;border:none;cursor:default;font-family:inherit;
+  font-weight:700;font-size:.875rem;margin-bottom:1rem;
+  background:linear-gradient(135deg,#10b981,#059669);color:#fff;
+  box-shadow:0 4px 12px rgba(16,185,129,.3);
 `;
 const SlotRow = styled.div`
   display:grid;grid-template-columns:1fr 1fr auto;gap:.5rem;align-items:center;margin-bottom:.5rem;
@@ -191,6 +193,7 @@ const Sessions: React.FC = () => {
     setProgress(0);
     setSuccessMsg('');
     let created = 0;
+    const failures: string[] = [];
     for (let i = 0; i < validSlots.length; i++) {
       const s = validSlots[i];
       try {
@@ -200,28 +203,31 @@ const Sessions: React.FC = () => {
           body: JSON.stringify({ date:s.date, time:s.time, duration:Number(form.duration), topic:form.topic, price:Number(form.price) }),
         });
         const d = await safeJson(r);
-        if (r.ok) created++;
-        else console.warn(`Slot ${i+1} failed:`, d.message);
-      } catch(e) { console.error(e); }
+        if (r.ok && d.success) {
+          created++;
+        } else {
+          const message = d.message || 'Failed to create session';
+          failures.push(`Slot ${i + 1}: ${message}`);
+          console.warn(`Slot ${i+1} failed:`, message);
+        }
+      } catch(e: any) {
+        const message = e?.message || 'Failed to create session';
+        failures.push(`Slot ${i + 1}: ${message}`);
+        console.error(e);
+      }
       setProgress(Math.round(((i+1)/validSlots.length)*100));
     }
     setCreating(false);
     setSuccessMsg(`✅ ${created} of ${validSlots.length} session${created!==1?'s':''} created!`);
+    if (failures.length > 0) {
+      alert(failures.join('\n'));
+    }
     setSlots([{ date:'', time:'' }]);
     await fetchMySessions();
   };
 
-  const bookSession = async (s: any) => {
-    const r = await fetch(`${BACKEND}/api/sessions/${s._id}/book`, {
-      method:'POST', headers:{ Authorization:`Bearer ${token()}` }
-    });
-    const d = await safeJson(r);
-    if (d.success) {
-      alert(`✅ Session booked!\nMeet Link: ${d.meetLink || 'Will be shared by tutor'}`);
-      fetchAllSessions();
-    } else {
-      alert(d.message || 'Booking failed');
-    }
+  const bookSession = (s: any) => {
+    setBookingSession(s);
   };
 
   const isTutor = user?.role === 'tutor';
@@ -301,7 +307,9 @@ const Sessions: React.FC = () => {
                       <LinkIcon size={16}/> Connect Google Account
                     </ConnectBtn>
                   ) : (
-                    <ConnectedBadge>✅ Google Account Connected</ConnectedBadge>
+                    <ConnectedBtn disabled>
+                      ✅ Google Account Connected
+                    </ConnectedBtn>
                   )}
 
                   {successMsg && (

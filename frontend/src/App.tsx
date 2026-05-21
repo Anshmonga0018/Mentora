@@ -21,6 +21,9 @@ import Mentors from './pages/Mentors';
 import Freelance from './pages/Freelance';
 import Admin from './pages/Admin';
 import ContactUs from './pages/ContactUs';
+import PaymentSuccess from './pages/PaymentSuccess';
+import PaymentCancel from './pages/PaymentCancel';
+import MockPayment from './pages/MockPayment';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import { GoogleOAuthProvider } from '@react-oauth/google';
 
@@ -144,6 +147,30 @@ function App() {
                     element={
                       <ProtectedRoute>
                         <Sessions />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/payment-success"
+                    element={
+                      <ProtectedRoute>
+                        <PaymentSuccess />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/payment-cancel"
+                    element={
+                      <ProtectedRoute>
+                        <PaymentCancel />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/mock-payment/:sessionId"
+                    element={
+                      <ProtectedRoute>
+                        <MockPayment />
                       </ProtectedRoute>
                     }
                   />

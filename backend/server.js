@@ -18,6 +18,7 @@ import sessionRoutes from "./routes/sessions.js";
 import googleRoutes from "./routes/google.js";
 import notificationRoutes from "./routes/notifications.js";
 import subscribeRoutes from "./routes/subscribe.js";
+import paymentRoutes from "./routes/payments.js";
 
 // ================================
 // FIX __dirname FOR ESM
@@ -38,7 +39,7 @@ const app = express();
 // ================================
 // SECURITY
 // ================================
-app.use(helmet());
+app.use(helmet({ crossOriginResourcePolicy: false }));
 
 app.use(
   rateLimit({
@@ -64,6 +65,11 @@ app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 
 // ================================
+// STATIC FILES
+// ================================
+app.use("/uploads", express.static(path.join(__dirname, "../uploads")));
+
+// ================================
 // DB
 // ================================
 mongoose
@@ -84,6 +90,7 @@ app.use("/api/sessions", sessionRoutes);
 app.use("/api/google", googleRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/subscribe", subscribeRoutes);
+app.use("/api/payments", paymentRoutes);
 
 // ================================
 // HEALTH

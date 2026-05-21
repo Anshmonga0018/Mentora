@@ -59,65 +59,62 @@ router.post("/", auth, async (req, res) => {
       });
     }
 
-    const mentor = await User.findById(req.user.userId);
-
-    if (!mentor?.google?.accessToken) {
-      return res.status(400).json({
-        success: false,
-        message: "Connect Google account to create Meet link",
-      });
-    }
-
     const { date, time, duration, topic, notes, price } = req.body;
 
     const startTime = new Date(`${date}T${time}`);
     const endTime = new Date(startTime.getTime() + duration * 60000);
 
-    /* =======================
-       GOOGLE CALENDAR CLIENT
-    ======================= */
-    const oauth2Client = new google.auth.OAuth2(
-      process.env.GOOGLE_CLIENT_ID,
-      process.env.GOOGLE_CLIENT_SECRET
-    );
+    const mentor = await User.findById(req.user.userId);
+    let meetLink = "";
+    let googleEventId = "";
 
-    oauth2Client.setCredentials({
-      access_token: mentor.google.accessToken,
-      refresh_token: mentor.google.refreshToken,
-    });
+    if (mentor?.google?.accessToken) {
+      try {
+        const oauth2Client = new google.auth.OAuth2(
+          process.env.GOOGLE_CLIENT_ID,
+          process.env.GOOGLE_CLIENT_SECRET
+        );
 
-    const calendar = google.calendar({
-      version: "v3",
-      auth: oauth2Client,
-    });
+        oauth2Client.setCredentials({
+          access_token: mentor.google.accessToken,
+          refresh_token: mentor.google.refreshToken,
+        });
 
-    /* =======================
-       CREATE CALENDAR EVENT
-    ======================= */
-    const event = await calendar.events.insert({
-      calendarId: "primary",
-      conferenceDataVersion: 1,
-      requestBody: {
-        summary: topic,
-        description: notes,
-        start: { dateTime: startTime.toISOString() },
-        end: { dateTime: endTime.toISOString() },
-        conferenceData: {
-          createRequest: {
-            requestId: `meet-${Date.now()}`,
+        const calendar = google.calendar({
+          version: "v3",
+          auth: oauth2Client,
+        });
+
+        const event = await calendar.events.insert({
+          calendarId: "primary",
+          conferenceDataVersion: 1,
+          requestBody: {
+            summary: topic,
+            description: notes,
+            start: { dateTime: startTime.toISOString() },
+            end: { dateTime: endTime.toISOString() },
+            conferenceData: {
+              createRequest: {
+                requestId: `meet-${Date.now()}`,
+              },
+            },
           },
-        },
-      },
-    });
+        });
 
-    const meetLink =
-      event.data.conferenceData?.entryPoints?.find(
-        (e) => e.entryPointType === "video"
-      )?.uri;
+        meetLink =
+          event.data.conferenceData?.entryPoints?.find(
+            (e) => e.entryPointType === "video"
+          )?.uri || "";
+        googleEventId = event.data.id || "";
+      } catch (googleError) {
+        console.error("GOOGLE MEET CREATE ERROR:", googleError.message);
+        return res.status(400).json({
+          success: false,
+          message: "Failed to generate Google Meet link. Please reconnect your Google Account from your Dashboard.",
+        });
+      }
+    }
 
-    /* =======================
-       SAVE SESSION
-    ======================= */
     const session = await Session.create({
       mentor: mentor._id,
       date: startTime,
@@ -126,10 +123,16 @@ router.post("/", auth, async (req, res) => {
       notes,
       price,
       meetLink,
-      googleEventId: event.data.id,
+      googleEventId,
     });
 
-    res.json({ success: true, session });
+    res.json({
+      success: true,
+      session,
+      message: meetLink
+        ? "Session created with Google Meet link"
+        : "Session created without Google Meet link",
+    });
   } catch (err) {
     console.error("CREATE SESSION ERROR:", err);
     res.status(500).json({

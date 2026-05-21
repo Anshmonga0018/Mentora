@@ -7,8 +7,8 @@ import { Avatar } from '../components/ui/Avatar';
 import { Badge } from '../components/ui/Badge';
 
 /* ── Types ── */
-interface Answer { _id: string; content: string; answeredBy: { name: string; role: string }; createdAt: string; }
-interface Doubt { _id: string; title: string; content: string; tags: string[]; askedBy: { name: string; role: string }; answers?: Answer[]; createdAt: string; }
+interface Answer { _id: string; content: string; answeredBy: { name: string; role: string }; createdAt: string; attachmentUrl?: string; }
+interface Doubt { _id: string; title: string; content: string; tags: string[]; askedBy: { name: string; role: string }; answers?: Answer[]; createdAt: string; attachmentUrl?: string; }
 
 /* ── Styles ── */
 const Page = styled.div`min-height:100vh;background:#f8fafc;padding-top:68px;`;
@@ -39,6 +39,13 @@ const QCard = styled(motion.div)`
 const QBody = styled.div`padding:1.375rem 1.5rem;`;
 const QTitle = styled.h3`font-size:1rem;font-weight:700;color:#0f172a;margin-bottom:.5rem;`;
 const QText = styled.p`font-size:.875rem;color:#64748b;line-height:1.6;margin-bottom:.875rem;`;
+const QAttachment = styled.a`
+  display:inline-flex;align-items:center;gap:.4rem;padding:.4rem .75rem;
+  border-radius:.5rem;background:rgba(99,102,241,.08);color:#6366f1;
+  font-size:.75rem;font-weight:600;text-decoration:none;margin-bottom:.875rem;
+  border:1px solid rgba(99,102,241,.15);
+  &:hover{background:rgba(99,102,241,.12);}
+`;
 const QMeta = styled.div`display:flex;align-items:center;gap:.875rem;flex-wrap:wrap;`;
 const MetaItem = styled.div`display:flex;align-items:center;gap:.375rem;font-size:.75rem;color:#94a3b8;`;
 const TagChip = styled.span`
@@ -96,6 +103,11 @@ const MTextarea = styled.textarea`
   &:focus{outline:none;border-color:#10b981;box-shadow:0 0 0 3px rgba(16,185,129,.1);}
   &::placeholder{color:#cbd5e1;}
 `;
+const MLabel = styled.label`display:block;font-size:.8125rem;font-weight:600;color:#374151;margin-bottom:.4rem;`;
+const MInput = styled.input`
+  width:100%;padding:.6875rem .875rem;border:1.5px solid #e2e8f0;border-radius:.75rem;
+  font-size:.9rem;font-family:inherit;color:#0f172a;margin-bottom:1rem;
+`;
 const SubmitBtn = styled(motion.button)`
   width:100%;display:flex;align-items:center;justify-content:center;gap:.5rem;
   padding:.8125rem;border-radius:.75rem;border:none;cursor:pointer;font-family:inherit;
@@ -117,6 +129,7 @@ const AnswerZone: React.FC = () => {
   const [doubts, setDoubts] = useState<Doubt[]>([]);
   const [active, setActive] = useState<Doubt|null>(null);
   const [answer, setAnswer] = useState('');
+  const [file, setFile] = useState<File | null>(null);
 
   const fetchDoubts = async () => {
     try {
@@ -131,13 +144,17 @@ const AnswerZone: React.FC = () => {
   const submit = async () => {
     if (!active || !answer.trim()) return;
     try {
+      const formData = new FormData();
+      formData.append('content', answer.trim());
+      if (file) formData.append('file', file);
+
       const res = await fetch(`${BACKEND}/api/doubts/${active._id}/answer`, {
         method: 'POST',
-        headers: { 'Content-Type':'application/json', Authorization:`Bearer ${localStorage.getItem('token')}` },
-        body: JSON.stringify({ content: answer.trim() }),
+        headers: { Authorization:`Bearer ${localStorage.getItem('token')}` },
+        body: formData,
       });
       const data = await res.json();
-      if (data.success) { setActive(null); setAnswer(''); fetchDoubts(); }
+      if (data.success) { setActive(null); setAnswer(''); setFile(null); fetchDoubts(); }
       else alert(data.message || 'Failed');
     } catch { alert('Failed to post answer'); }
   };
@@ -186,6 +203,11 @@ const AnswerZone: React.FC = () => {
                 </Badge>
               </div>
               <QText>{q.content}</QText>
+              {q.attachmentUrl && (
+                <QAttachment href={`${BACKEND}${q.attachmentUrl}`} target="_blank" onClick={e=>e.stopPropagation()}>
+                  View Attachment
+                </QAttachment>
+              )}
               <QMeta>
                 <div style={{display:'flex',gap:'.375rem',flexWrap:'wrap',flex:1}}>
                   {q.tags?.map(t=><TagChip key={t}>{t}</TagChip>)}
@@ -214,6 +236,13 @@ const AnswerZone: React.FC = () => {
                       <span style={{marginLeft:'auto',fontSize:'.7rem',color:'#94a3b8'}}>{new Date(a.createdAt).toLocaleDateString()}</span>
                     </AnsAuthor>
                     <AnsText>{a.content}</AnsText>
+                    {a.attachmentUrl && (
+                      <div style={{marginTop:'.5rem'}}>
+                        <QAttachment href={`${BACKEND}${a.attachmentUrl}`} target="_blank">
+                          View Attachment
+                        </QAttachment>
+                      </div>
+                    )}
                   </AnsItem>
                 ))}
               </AnswersSection>
@@ -236,6 +265,8 @@ const AnswerZone: React.FC = () => {
                   <QContextText>{active.content}</QContextText>
                 </QContext>
                 <MTextarea placeholder="Write a clear and helpful answer…" value={answer} onChange={e=>setAnswer(e.target.value)}/>
+                <MLabel>Attachment (Optional Photo/PDF)</MLabel>
+                <MInput type="file" accept="image/*,application/pdf" onChange={e=>setFile(e.target.files?.[0]||null)} style={{padding:'.4rem .875rem'}}/>
                 <SubmitBtn whileHover={{scale:1.02}} whileTap={{scale:.97}} onClick={submit}>
                   <Send size={15}/> Submit Answer
                 </SubmitBtn>

@@ -12,7 +12,8 @@ interface Doubt {
   content: string;
   tags: string[];
   askedBy: { name: string; role: string };
-  answers?: { _id: string; content: string; answeredBy?: { name: string; role: string }; createdAt: string }[];
+  attachmentUrl?: string;
+  answers?: { _id: string; content: string; answeredBy?: { name: string; role: string }; createdAt: string; attachmentUrl?: string }[];
   createdAt: string;
 }
 
@@ -71,6 +72,13 @@ const QuestionCard = styled(motion.div)`
 const QCardTop = styled.div`padding:1.375rem 1.5rem;cursor:pointer;`;
 const QTitle = styled.h3`font-size:1rem;font-weight:700;color:#0f172a;margin-bottom:.5rem;`;
 const QContent = styled.p`font-size:.875rem;color:#64748b;line-height:1.6;margin-bottom:.875rem;`;
+const QAttachment = styled.a`
+  display:inline-flex;align-items:center;gap:.4rem;padding:.4rem .75rem;
+  border-radius:.5rem;background:rgba(99,102,241,.08);color:#6366f1;
+  font-size:.75rem;font-weight:600;text-decoration:none;margin-bottom:.875rem;
+  border:1px solid rgba(99,102,241,.15);
+  &:hover{background:rgba(99,102,241,.12);}
+`;
 const QMeta = styled.div`display:flex;align-items:center;gap:1rem;flex-wrap:wrap;`;
 const QMetaItem = styled.div`display:flex;align-items:center;gap:.375rem;font-size:.75rem;color:#94a3b8;`;
 const TagChip = styled.span`
@@ -153,6 +161,7 @@ const AskZone: React.FC = () => {
   const [showModal, setShowModal] = useState(false);
   const [expanded, setExpanded] = useState<string|null>(null);
   const [form, setForm] = useState({ title: '', content: '', tags: '' });
+  const [file, setFile] = useState<File | null>(null);
   const BACKEND = (import.meta as any).env?.VITE_BACKEND_URL || 'http://localhost:5000';
 
   const safeJson = async (res: Response) => {
@@ -176,15 +185,23 @@ const AskZone: React.FC = () => {
   const handleSubmit = async () => {
     if (!form.title || !form.content) return;
     try {
+      const formData = new FormData();
+      formData.append('title', form.title);
+      formData.append('content', form.content);
+      const tagsArray = form.tags.split(',').map(t=>t.trim()).filter(Boolean);
+      formData.append('tags', JSON.stringify(tagsArray));
+      if (file) formData.append('file', file);
+
       const res = await fetch(`${BACKEND}/api/doubts`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token')}` },
-        body: JSON.stringify({ title: form.title, content: form.content, tags: form.tags.split(',').map(t=>t.trim()).filter(Boolean) }),
+        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
+        body: formData,
       });
       const data = await safeJson(res);
       if (!res.ok) { alert(data.message || 'Failed'); return; }
       setShowModal(false);
       setForm({ title: '', content: '', tags: '' });
+      setFile(null);
       fetchDoubts();
     } catch (err: any) { alert(err.message || 'Failed'); }
   };
@@ -228,6 +245,11 @@ const AskZone: React.FC = () => {
               <QCardTop onClick={()=>setExpanded(expanded===q._id?null:q._id)}>
                 <QTitle>{q.title}</QTitle>
                 <QContent>{q.content}</QContent>
+                {q.attachmentUrl && (
+                  <QAttachment href={`${BACKEND}${q.attachmentUrl}`} target="_blank" onClick={e=>e.stopPropagation()}>
+                    View Attachment
+                  </QAttachment>
+                )}
                 <QMeta>
                   <div style={{display:'flex',gap:'.375rem',flexWrap:'wrap',flex:1}}>
                     {q.tags.map(t=><TagChip key={t}>{t}</TagChip>)}
@@ -260,6 +282,13 @@ const AskZone: React.FC = () => {
                           <span style={{marginLeft:'auto',fontSize:'.7rem',color:'#94a3b8'}}>{new Date(a.createdAt).toLocaleDateString()}</span>
                         </AnswerAuthor>
                         <AnswerText>{a.content}</AnswerText>
+                        {a.attachmentUrl && (
+                          <div style={{marginTop:'.5rem'}}>
+                            <QAttachment href={`${BACKEND}${a.attachmentUrl}`} target="_blank">
+                              View Attachment
+                            </QAttachment>
+                          </div>
+                        )}
                       </AnswerItem>
                     ))}
                   </AnswerSection>
@@ -284,6 +313,8 @@ const AskZone: React.FC = () => {
                 <MInput placeholder="e.g. How does async/await work in JS?" value={form.title} onChange={e=>setForm({...form,title:e.target.value})}/>
                 <MLabel>Describe your doubt *</MLabel>
                 <MTextarea placeholder="Explain your problem in detail…" value={form.content} onChange={e=>setForm({...form,content:e.target.value})}/>
+                <MLabel>Attachment (Photo/PDF)</MLabel>
+                <MInput type="file" accept="image/*,application/pdf" onChange={e=>setFile(e.target.files?.[0]||null)} style={{padding:'.4rem .875rem'}}/>
                 <MLabel>Tags <span style={{color:'#94a3b8',fontWeight:400}}>(comma separated)</span></MLabel>
                 <MInput placeholder="JavaScript, React, Node.js" value={form.tags} onChange={e=>setForm({...form,tags:e.target.value})}/>
                 <MSubmit onClick={handleSubmit} whileHover={{scale:1.02}} whileTap={{scale:.97}}>Post Question</MSubmit>

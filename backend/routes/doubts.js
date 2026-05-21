@@ -3,6 +3,7 @@ import Doubt from "../models/Doubts.js";
 import User from "../models/User.js";
 import Notification from "../models/Notification.js";
 import { auth } from "../middleware/auth.js";
+import upload from "../utils/upload.js";
 
 const router = express.Router();
 
@@ -23,9 +24,16 @@ router.get("/", auth, async (req, res) => {
 
 
 /* ===================== POST DOUBT ===================== */
-router.post("/", auth, async (req, res) => {
+router.post("/", auth, upload.single("file"), async (req, res) => {
   try {
-    const { title, content, tags } = req.body;
+    // If tags is sent as a string from FormData, parse it
+    let tags = req.body.tags;
+    if (typeof tags === 'string') {
+      try { tags = JSON.parse(tags); } catch(e) { tags = []; }
+    }
+    
+    const { title, content } = req.body;
+    const attachmentUrl = req.file ? `/uploads/${req.file.filename}` : undefined;
 
     if (!title || !content) {
       return res.status(400).json({ success: false, message: "Title and content are required" });
@@ -36,6 +44,7 @@ router.post("/", auth, async (req, res) => {
       content,
       tags: tags || [],
       askedBy: req.user.userId,
+      attachmentUrl,
     });
 
     // 🔔 Notify all tutors about the new question
@@ -63,9 +72,10 @@ router.post("/", auth, async (req, res) => {
 });
 
 /* ===================== POST ANSWER TO DOUBT ===================== */
-router.post('/:id/answer', auth, async (req, res) => {
+router.post('/:id/answer', auth, upload.single("file"), async (req, res) => {
   try {
     const { content } = req.body;
+    const attachmentUrl = req.file ? `/uploads/${req.file.filename}` : undefined;
 
     if (!content || !content.trim()) {
       return res.status(400).json({ success: false, message: 'Answer content required' });
@@ -80,7 +90,11 @@ router.post('/:id/answer', auth, async (req, res) => {
       return res.status(404).json({ success: false, message: 'Doubt not found' });
     }
 
-    const answer = { content: content.trim(), answeredBy: req.user.userId };
+    const answer = { 
+      content: content.trim(), 
+      answeredBy: req.user.userId,
+      attachmentUrl
+    };
     doubt.answers.push(answer);
     await doubt.save();
 

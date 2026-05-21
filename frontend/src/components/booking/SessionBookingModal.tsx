@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import styled from "styled-components";
 import { Calendar, Clock, Video, X, CheckCircle } from "lucide-react";
 
@@ -92,10 +93,19 @@ const SessionBookingModal: React.FC<Props> = ({
   session,
 }) => {
   const [loading, setLoading] = useState(false);
+  const [bookingComplete, setBookingComplete] = useState(false);
   const [meetLink, setMeetLink] = useState<string | null>(null);
+  const navigate = useNavigate();
 
   const BACKEND =
     (import.meta as any).env?.VITE_BACKEND_URL || "http://localhost:5000";
+
+  useEffect(() => {
+    if (isOpen) {
+      setBookingComplete(false);
+      setMeetLink(null);
+    }
+  }, [isOpen, session?._id]);
 
   if (!isOpen || !session) return null;
 
@@ -104,23 +114,29 @@ const SessionBookingModal: React.FC<Props> = ({
       setLoading(true);
 
       const res = await fetch(
-        `${BACKEND}/api/sessions/${session._id}/book`,
+        `${BACKEND}/api/payments/create-checkout-session`,
         {
           method: "POST",
           headers: {
+            "Content-Type": "application/json",
             Authorization: `Bearer ${localStorage.getItem("token")}`,
           },
+          body: JSON.stringify({ sessionId: session._id }),
         }
       );
 
       const data = await res.json();
-      if (data.success) {
-        setMeetLink(data.meetLink);
+      if (data.success && data.url) {
+        window.location.href = data.url;
+      } else if (data.success && data.devBooking) {
+        // Option A: Redirect to Mock Payment page
+        navigate(`/mock-payment/${session._id}`);
       } else {
-        alert(data.message || "Booking failed");
+        alert(data.message || "Failed to initiate payment");
       }
     } catch (err) {
-      alert("Booking failed");
+      console.error(err);
+      alert("Payment initiation failed");
     } finally {
       setLoading(false);
     }
@@ -136,7 +152,7 @@ const SessionBookingModal: React.FC<Props> = ({
           </button>
         </Header>
 
-        {!meetLink && (
+        {!bookingComplete && (
           <>
             <Row>
               <Calendar size={16} />
@@ -160,21 +176,27 @@ const SessionBookingModal: React.FC<Props> = ({
           </>
         )}
 
-        {meetLink && (
+        {bookingComplete && (
           <MeetBox>
             <CheckCircle size={32} color="#16a34a" />
             <p style={{ fontWeight: 600, marginTop: 8 }}>
               Session Booked Successfully
             </p>
 
-            <a
-              href={meetLink}
-              target="_blank"
-              rel="noreferrer"
-              style={{ color: "#2563eb", fontWeight: 600 }}
-            >
-              <Video size={18} /> Join Google Meet
-            </a>
+            {meetLink ? (
+              <a
+                href={meetLink}
+                target="_blank"
+                rel="noreferrer"
+                style={{ color: "#2563eb", fontWeight: 600 }}
+              >
+                <Video size={18} /> Join Google Meet
+              </a>
+            ) : (
+              <p style={{ color: "#64748b", marginBottom: 0 }}>
+                The Google Meet link will be provided by your tutor shortly.
+              </p>
+            )}
           </MeetBox>
         )}
       </Modal>

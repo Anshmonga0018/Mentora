@@ -8,6 +8,7 @@ const AnswerSchema = new mongoose.Schema(
       ref: "User",
       required: true,
     },
+    attachmentUrl: { type: String },
   },
   { timestamps: true }
 );
@@ -32,6 +33,7 @@ const DoubtSchema = new mongoose.Schema(
       ref: "User",
       required: true, // ✅ ONLY required user field
     },
+    attachmentUrl: { type: String },
     answers: [AnswerSchema],
   },
   { timestamps: true }
