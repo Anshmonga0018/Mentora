@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import { Eye, EyeOff, Mail, Lock, ArrowRight, BookOpen, Zap, Users } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import toast from 'react-hot-toast';
+import { GoogleLogin } from '@react-oauth/google';
 
 const gradShift = keyframes`
   0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}
@@ -123,16 +124,45 @@ const BottomLink = styled.div`
   a{color:#6366f1;font-weight:600;text-decoration:none;&:hover{color:#4f46e5;text-decoration:underline;}}
 `;
 
+const GoogleBtnContainer = styled.div`
+  display: flex;
+  justify-content: center;
+  margin-bottom: 1rem;
+  width: 100%;
+  & > div {
+    width: 100% !important;
+    display: flex;
+    justify-content: center;
+  }
+`;
+
 /* ── Component ── */
 const Login: React.FC = () => {
   const [form, setForm]           = useState({email:'',password:''});
   const [errors, setErrors]       = useState<Record<string,string>>({});
   const [showPw, setShowPw]       = useState(false);
   const [loading, setLoading]     = useState(false);
-  const { login }                 = useAuth();
+  const { login, googleLogin }    = useAuth();
   const navigate                  = useNavigate();
   const location                  = useLocation();
   const from                      = (location.state as any)?.from?.pathname || '/dashboard';
+
+  const handleGoogleSuccess = async (credentialResponse: any) => {
+    if (!credentialResponse.credential) {
+      toast.error('Google credentials not found');
+      return;
+    }
+    setLoading(true);
+    try {
+      await googleLogin(credentialResponse.credential);
+      toast.success('Welcome back!');
+      navigate(from, { replace: true });
+    } catch (err: any) {
+      toast.error(err.message || 'Google login failed');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const validate = () => {
     const e: Record<string,string> = {};
@@ -224,6 +254,22 @@ const Login: React.FC = () => {
               {loading ? 'Signing in…' : <><span>Sign in</span><ArrowRight size={17}/></>}
             </SubmitBtn>
           </Form>
+
+          <Divider style={{margin:'1.25rem 0'}}><span>or continue with</span></Divider>
+
+          <GoogleBtnContainer>
+            <GoogleLogin
+              onSuccess={handleGoogleSuccess}
+              onError={() => {
+                toast.error('Google Sign In failed');
+              }}
+              useOneTap
+              theme="outline"
+              size="large"
+              shape="rectangular"
+              width="380"
+            />
+          </GoogleBtnContainer>
 
           <Divider style={{margin:'1.5rem 0 .75rem'}}><span>New to Mentora?</span></Divider>
 
